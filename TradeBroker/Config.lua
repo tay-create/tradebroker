@@ -44,6 +44,8 @@ addon.defaults = {
     ui = {
         tab = "general",
     },
+    -- Small on-screen status HUD.
+    hud = false,
     -- Persistent per-player cooldowns (epoch seconds).
     cooldowns = {},
     -- Recent successful contacts (epoch seconds + service id).

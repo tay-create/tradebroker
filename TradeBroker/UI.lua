@@ -1,14 +1,22 @@
--- Configuration panel for TradeBroker.
+-- Configuration panel and on-screen HUD for TradeBroker.
 --
 -- The panel writes exactly the same TradeBrokerDB fields as the slash
 -- commands, so /tb and the UI never disagree. Widgets are created lazily on
 -- the first open and each tab is built once; a small refresher updates the
 -- dynamic text (channel, counters, lists) when the tab is shown again.
+--
+-- Layout rules: everything is anchored inside the content panel, edit boxes
+-- always have a right anchor (never a fixed width wider than the panel), and
+-- long descriptions get their own line so labels never overlap.
 local addonName, addon = ...
 
 local L = addon.L
 
-local WIDTH, HEIGHT = 660, 470
+local WIDTH, HEIGHT = 660, 500
+local SIDEBAR = 158
+
+-- Usable width inside the content panel: window minus sidebar minus margins.
+local CONTENT_RIGHT = 16
 
 local ui = {
     frame = nil,
@@ -21,9 +29,16 @@ local ui = {
     sliderCount = 0,
 }
 
-local tabOrder = { "general", "services", "messages", "sound", "channels", "limits", "stats" }
+local hud = {
+    frame = nil,
+    dot = nil,
+    status = nil,
+    today = nil,
+    tips = nil,
+    last = nil,
+}
 
-local updateStatus
+local tabOrder = { "general", "services", "messages", "sound", "channels", "limits", "stats" }
 
 local tabTitleKeys = {
     general = "uiTabGeneral",
@@ -34,6 +49,8 @@ local tabTitleKeys = {
     limits = "uiTabLimits",
     stats = "uiTabStats",
 }
+
+local updateStatus
 
 -- Small helpers ---------------------------------------------------------------
 
@@ -61,7 +78,7 @@ local function setShown(frame, shown)
     end
 end
 
-local function makePanel(parent, name)
+local function makePanel(parent, name, opaque)
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
     local frame = create("Frame", parent, template, name)
     if frame.SetBackdrop then
@@ -73,16 +90,22 @@ local function makePanel(parent, name)
             edgeSize = 32,
             insets = { left = 11, right = 12, top = 12, bottom = 11 },
         })
-        frame:SetBackdropColor(0.04, 0.04, 0.05, 0.94)
-        frame:SetBackdropBorderColor(0.72, 0.52, 0.25, 0.95)
+        if opaque then
+            frame:SetBackdropColor(0.03, 0.03, 0.04, 1)
+            frame:SetBackdropBorderColor(0.72, 0.52, 0.25, 0.95)
+        else
+            frame:SetBackdropColor(0.05, 0.05, 0.06, 0.96)
+            frame:SetBackdropBorderColor(0.52, 0.4, 0.2, 0.8)
+        end
     end
     return frame
 end
 
-local function makeDivider(parent, x, y, width)
+local function makeDivider(parent, x, y, right)
     local line = parent:CreateTexture(nil, "ARTWORK")
-    line:SetSize(width or 100, 1)
     line:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    line:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -(right or x), y)
+    line:SetHeight(1)
     line:SetColorTexture(0.72, 0.52, 0.25, 0.55)
     return line
 end
@@ -96,6 +119,21 @@ local function label(parent, text, font, x, y, width)
         fs:SetWordWrap(true)
     end
     fs:SetText(text)
+    return fs
+end
+
+local function heading(parent, text, y)
+    local fs = label(parent, text, "GameFontNormal", 16, y)
+    fs:SetTextColor(1, 0.82, 0.35)
+    return fs
+end
+
+local function hint(parent, text, y)
+    local fs = label(parent, text, "GameFontHighlightSmall", 16, y)
+    fs:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -CONTENT_RIGHT, y)
+    fs:SetJustifyH("LEFT")
+    fs:SetWordWrap(true)
+    fs:SetTextColor(0.68, 0.66, 0.6)
     return fs
 end
 
@@ -133,10 +171,47 @@ local function button(parent, text, onClick, x, y, width, height)
     return btn
 end
 
-local function editBox(parent, x, y, width, get, set)
+-- Edit box anchored on both sides so it can never overflow the panel.
+local function edit(parent, y, left, right, get, set, height, multiline)
     local box = create("EditBox", parent, "InputBoxTemplate")
-    box:SetSize(width or 200, 22)
-    box:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    box:SetPoint("TOPLEFT", parent, "TOPLEFT", left or 16, y)
+    box:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -(right or CONTENT_RIGHT), y)
+    box:SetHeight(height or 22)
+    box:SetAutoFocus(false)
+    if multiline and box.SetMultiLine then
+        box:SetMultiLine(true)
+    end
+    box:SetText(get() or "")
+    local function commit(self)
+        local text = self:GetText() or ""
+        if isSecret(text) then
+            return
+        end
+        if multiline then
+            -- A whisper cannot contain line breaks.
+            text = text:gsub("[\r\n]+", " ")
+        end
+        set(text)
+    end
+    box:SetScript("OnEnterPressed", function(self)
+        commit(self)
+        self:ClearFocus()
+    end)
+    box:SetScript("OnEditFocusLost", function(self)
+        commit(self)
+    end)
+    box:SetScript("OnEscapePressed", function(self)
+        self:SetText(get() or "")
+        self:ClearFocus()
+    end)
+    return box
+end
+
+-- Small fixed-width edit box anchored to the right of its parent.
+local function smallEdit(parent, width, get, set, y)
+    local box = create("EditBox", parent, "InputBoxTemplate")
+    box:SetSize(width or 70, 20)
+    box:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -10, y or 2)
     box:SetAutoFocus(false)
     box:SetText(get() or "")
     box:SetScript("OnEnterPressed", function(self)
@@ -145,6 +220,12 @@ local function editBox(parent, x, y, width, get, set)
             set(text)
         end
         self:ClearFocus()
+    end)
+    box:SetScript("OnEditFocusLost", function(self)
+        local text = self:GetText() or ""
+        if not isSecret(text) then
+            set(text)
+        end
     end)
     box:SetScript("OnEscapePressed", function(self)
         self:SetText(get() or "")
@@ -168,10 +249,9 @@ local function slider(parent, x, y, width, minimum, maximum, step, get, set, for
     if s.SetObeyStepOnDrag then
         s:SetObeyStepOnDrag(true)
     end
-    s:SetValue(get())
-    local text = _G[name .. "Text"]
-    if text then
-        text:SetText(format(get()))
+    local templateText = _G[name .. "Text"]
+    if templateText then
+        templateText:Hide()
     end
     local low = _G[name .. "Low"]
     if low then
@@ -181,25 +261,27 @@ local function slider(parent, x, y, width, minimum, maximum, step, get, set, for
     if high then
         high:SetText(tostring(maximum))
     end
+
+    local valueLabel = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    valueLabel:SetPoint("LEFT", s, "RIGHT", 10, 0)
+
+    s:SetValue(get())
+    valueLabel:SetText(format(get()))
+
     s:SetScript("OnValueChanged", function(self, value)
         value = math.floor((tonumber(value) or minimum) / step + 0.5) * step
-        if text then
-            text:SetText(format(value))
-        end
+        valueLabel:SetText(format(value))
         if self.updating then
             return
         end
         set(value)
     end)
-    s.valueText = text
-    s.format = format
+
     s.refresh = function()
         s.updating = true
         s:SetValue(get())
         s.updating = false
-        if text then
-            text:SetText(format(get()))
-        end
+        valueLabel:SetText(format(get()))
     end
     return s
 end
@@ -295,8 +377,8 @@ local builders = {}
 
 local function buildPanel(key)
     local panel = create("Frame", ui.content)
-    panel:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 14, -14)
-    panel:SetPoint("BOTTOMRIGHT", ui.content, "BOTTOMRIGHT", -14, 14)
+    panel:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 12, -12)
+    panel:SetPoint("BOTTOMRIGHT", ui.content, "BOTTOMRIGHT", -12, 12)
     local refresh = builders[key] and builders[key](panel)
     ui.panels[key] = panel
     ui.refreshers[key] = refresh
@@ -346,21 +428,27 @@ end
 
 builders.general = function(parent)
     local y = -16
-    local boxes = {}
+    heading(parent, L.uiGeneralHint, y)
+    y = y - 22
+    hint(parent, L.uiGeneralSubHint, y)
+    y = y - 26
 
+    local boxes = {}
     local function row(text, get, set)
-        boxes[#boxes + 1] = checkbox(parent, text, get, set, 18, y, 420)
-        y = y - 32
+        boxes[#boxes + 1] = checkbox(parent, text, get, set, 16, y)
+        y = y - 30
     end
 
     row(L.uiDuty, function() return addon.db.enabled end, function(value)
         addon.db.enabled = value
         addon.RefreshChannels()
         updateStatus()
+        addon.RefreshHUD()
     end)
     row(L.uiDry, function() return addon.db.dryRun end, function(value)
         addon.db.dryRun = value
         updateStatus()
+        addon.RefreshHUD()
     end)
     row(L.uiInvite, function() return addon.db.invite end, function(value)
         addon.db.invite = value
@@ -372,26 +460,28 @@ builders.general = function(parent)
         addon.db.tipThanks = value
     end)
 
-    y = y - 8
-    makeDivider(parent, 18, y, 560)
-    y = y - 24
-    label(parent, L.uiDefaultPrice, "GameFontNormal", 18, y)
-    local price = editBox(parent, 160, y + 4, 180, function()
+    y = y - 6
+    makeDivider(parent, 16, y, CONTENT_RIGHT)
+    y = y - 22
+    label(parent, L.uiDefaultPrice, "GameFontNormal", 16, y)
+    local price = edit(parent, y - 2, 130, CONTENT_RIGHT + 110, function()
         return addon.db.price or ""
     end, function(text)
         addon.db.price = text ~= "" and text or L.priceDefault
     end)
-    button(parent, L.uiReset, function()
+    local reset = button(parent, L.uiReset, function()
         addon.db.price = L.priceDefault
         price:SetText(addon.db.price)
-    end, 350, y, 90)
+    end, 0, y, 90)
+    reset:ClearAllPoints()
+    reset:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -CONTENT_RIGHT, y + 2)
 
     return function()
+        local values = {
+            addon.db.enabled, addon.db.dryRun, addon.db.invite,
+            addon.db.skipIfGrouped, addon.db.tipThanks,
+        }
         for index, box in ipairs(boxes) do
-            local values = {
-                addon.db.enabled, addon.db.dryRun, addon.db.invite,
-                addon.db.skipIfGrouped, addon.db.tipThanks,
-            }
             if box.SetChecked then
                 box:SetChecked(values[index] and true or false)
             end
@@ -403,22 +493,36 @@ end
 -- Services --------------------------------------------------------------------
 
 builders.services = function(parent)
-    label(parent, L.uiServicesHint, "GameFontHighlightSmall", 18, -14, 540)
+    heading(parent, L.uiTabServices, -16)
+    hint(parent, L.uiServicesHint, -36)
+    hint(parent, L.uiServicesPriceHint, -64)
+
+    local header = create("Frame", parent)
+    header:SetPoint("TOPLEFT", parent, "TOPLEFT", 12, -86)
+    header:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -38, -86)
+    header:SetHeight(16)
+    local nameHeader = label(header, L.uiServicesNameHeader, "GameFontNormalSmall", 30, 0)
+    nameHeader:SetTextColor(0.7, 0.68, 0.62)
+    local priceHeader = label(header, L.uiServicesPriceHeader, "GameFontNormalSmall", 0, 0)
+    priceHeader:ClearAllPoints()
+    priceHeader:SetPoint("TOPRIGHT", header, "TOPRIGHT", -14, 0)
+    priceHeader:SetTextColor(0.7, 0.68, 0.62)
 
     local scroll = create("ScrollFrame", parent, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 12, -40)
-    scroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -38, 12)
+    scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, -104)
+    scroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -34, 10)
 
     local content = create("Frame", nil)
-    content:SetWidth(540)
-    content:SetHeight(#addon.services * 28 + 12)
+    content:SetWidth(420)
+    content:SetHeight(#addon.services * 27 + 10)
     scroll:SetScrollChild(content)
 
-    local y = -6
+    local rows = {}
+    local y = -4
     for _, service in ipairs(addon.services) do
         local row = create("Frame", content)
         row:SetPoint("TOPLEFT", content, "TOPLEFT", 6, y)
-        row:SetSize(520, 26)
+        row:SetSize(404, 24)
 
         local box = checkbox(row, addon.ServiceName(service) .. "  |cff7f7f7f(" .. service.id .. ")|r",
             function()
@@ -426,84 +530,94 @@ builders.services = function(parent)
             end,
             function(value)
                 addon.ServiceSettings(service.id).enabled = value and nil or false
-            end, 0, 1, 300)
+            end, 0, 0, 260)
 
-        editBox(row, 350, 2, 90, function()
+        local price
+        price = smallEdit(row, 66, function()
             local settings = addon.ServiceSettings(service.id)
-            return settings.price or ""
+            return settings.price or addon.GetPrice(service)
         end, function(text)
             local settings = addon.ServiceSettings(service.id)
             settings.price = text ~= "" and text or nil
         end)
 
-        y = y - 28
+        rows[#rows + 1] = { service = service, box = box, price = price }
+        y = y - 27
     end
 
-    return function() end
+    return function()
+        for _, entry in ipairs(rows) do
+            if entry.box.SetChecked then
+                entry.box:SetChecked(addon.IsServiceEnabled(entry.service) and true or false)
+            end
+            local settings = addon.ServiceSettings(entry.service.id)
+            entry.price:SetText(settings.price or addon.GetPrice(entry.service))
+        end
+    end
 end
 
 -- Messages --------------------------------------------------------------------
 
 builders.messages = function(parent)
-    label(parent, L.uiOfferMessage, "GameFontNormal", 18, -16)
-    local offer = editBox(parent, 18, -36, 560, function()
+    heading(parent, L.uiOfferMessage, -16)
+    hint(parent, L.uiMessagesHint, -36)
+    local offer = edit(parent, -68, 16, CONTENT_RIGHT, function()
         return addon.db.message or ""
     end, function(text)
         addon.db.message = text
-    end)
+    end, 44, true)
 
-    label(parent, L.uiThanksMessage, "GameFontNormal", 18, -74)
-    local thanks = editBox(parent, 18, -94, 560, function()
+    heading(parent, L.uiThanksMessage, -124)
+    local thanks = edit(parent, -144, 16, CONTENT_RIGHT, function()
         return addon.db.thanksMessage or ""
     end, function(text)
         addon.db.thanksMessage = text
-    end)
+    end, 44, true)
 
     button(parent, L.uiRestore, function()
         addon.db.message = ""
         addon.db.thanksMessage = L.thanksDefault
         offer:SetText("")
         thanks:SetText(L.thanksDefault)
-    end, 18, -128, 150)
+        if ui.refreshers.messages then ui.refreshers.messages() end
+    end, 16, -200, 150)
 
-    label(parent, L.uiVarsHint, "GameFontHighlightSmall", 18, -164, 560)
+    hint(parent, L.uiVarsHint, -234)
 
-    makeDivider(parent, 18, -188, 560)
-    label(parent, L.uiPreview, "GameFontNormal", 18, -204)
-    local preview = label(parent, "", "GameFontHighlightSmall", 18, -224, 560)
+    makeDivider(parent, 16, -258, CONTENT_RIGHT)
+    heading(parent, L.uiPreview, -274)
+    local preview = label(parent, "", "GameFontHighlightSmall", 16, -294, 440)
     preview:SetJustifyV("TOP")
-
-    local function refreshPreview()
-        local service = addon.servicesByID.mage_water or addon.services[1]
-        local short = L.uiPreviewName or "Customer"
-        local offerText = addon.BuildMessage(service, short)
-        local thanksText = addon.BuildThanksMessage(short, service, 50000)
-        preview:SetText(offerText .. "\n" .. thanksText)
-    end
 
     return function()
         offer:SetText(addon.db.message or "")
         thanks:SetText(addon.db.thanksMessage or "")
-        refreshPreview()
+        local service = addon.servicesByID.mage_water or addon.services[1]
+        local short = L.uiPreviewName or "Customer"
+        local offerText = addon.BuildMessage(service, short)
+        local thanksText = addon.BuildThanksMessage(short, service, 50000)
+        preview:SetText(offerText .. "\n\n" .. thanksText)
     end
 end
 
 -- Sound -----------------------------------------------------------------------
 
 builders.sound = function(parent)
-    checkbox(parent, L.uiSoundEnabled, function()
+    heading(parent, L.uiTabSound, -16)
+    hint(parent, L.uiSoundHint, -36)
+    checkbox(parent, L.uiSoundToggle, function()
         return addon.db.sound.enabled
     end, function(value)
         addon.db.sound.enabled = value
-    end, 18, -16, 400)
+    end, 16, -54)
 
-    label(parent, L.uiSoundPreset, "GameFontNormal", 18, -52)
+    label(parent, L.uiSoundPreset, "GameFontNormal", 16, -94)
     local options = {}
     for _, preset in ipairs(addon.soundPresetOrder) do
         options[#options + 1] = { value = preset, label = preset }
     end
     local custom
-    local preset = dropdown(parent, 18, -72, 140, options, function()
+    local preset = dropdown(parent, 16, -114, 140, options, function()
         return addon.SoundPresetName()
     end, function(value)
         addon.db.sound.preset = value
@@ -513,14 +627,15 @@ builders.sound = function(parent)
         end
     end)
 
-    label(parent, L.uiSoundVolume, "GameFontNormal", 200, -52)
-    local volume = slider(parent, 200, -76, 220, 0, 100, 10, function()
+    label(parent, L.uiSoundVolume, "GameFontNormal", 210, -94)
+    local volume = slider(parent, 210, -118, 190, 0, 100, 10, function()
         return addon.SoundVolume()
     end, function(value)
         addon.db.sound.volume = value
     end, function(value)
         return ("%d%%"):format(value)
     end)
+    hint(parent, L.uiSoundVolumeHint, -160)
 
     button(parent, L.uiSoundTest, function()
         if addon.SoundVolume() == 0 then
@@ -530,18 +645,22 @@ builders.sound = function(parent)
         else
             addon.Print(L.soundUnavailable)
         end
-    end, 18, -122, 140)
+    end, 16, -188, 140)
 
-    label(parent, L.uiSoundCustom, "GameFontNormal", 18, -162)
-    custom = editBox(parent, 18, -182, 420, function()
+    makeDivider(parent, 16, -224, CONTENT_RIGHT)
+    heading(parent, L.uiSoundCustom, -240)
+    hint(parent, L.uiSoundCustomHint, -260)
+    custom = edit(parent, -280, 16, CONTENT_RIGHT + 96, function()
         return addon.db.sound.file or ""
     end, function(text)
         addon.db.sound.file = text
     end)
-    button(parent, L.uiSoundClear, function()
+    local clear = button(parent, L.uiSoundClear, function()
         addon.db.sound.file = ""
         custom:SetText("")
-    end, 448, -182, 80)
+    end, 0, -280, 80)
+    clear:ClearAllPoints()
+    clear:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -CONTENT_RIGHT, -278)
 
     return function()
         if preset.refresh then preset.refresh() end
@@ -553,59 +672,94 @@ end
 -- Channels --------------------------------------------------------------------
 
 builders.channels = function(parent)
-    label(parent, L.uiChannelsList, "GameFontNormal", 18, -16)
+    heading(parent, L.uiChannelsList, -16)
+    hint(parent, L.uiChannelsHint, -36)
+
     local list = create("Frame", parent)
-    list:SetPoint("TOPLEFT", parent, "TOPLEFT", 18, -38)
-    list:SetSize(560, 190)
+    list:SetPoint("TOPLEFT", parent, "TOPLEFT", 16, -70)
+    list:SetSize(440, 210)
 
-    label(parent, L.uiChannelsForced, "GameFontNormal", 18, -240)
-    local forced = editBox(parent, 18, -260, 180, function()
-        return addon.db.channel.forced and tostring(addon.db.channel.forced) or ""
-    end, function(text)
-        if text == "" then
-            addon.db.channel.forced = nil
-        else
-            addon.db.channel.forced = tonumber(text) or text
-        end
-        addon.RefreshChannels()
-        updateStatus()
-    end)
-
-    button(parent, L.uiChannelsRedetect, function()
-        addon.RefreshChannels()
-        if ui.refreshers.channels then ui.refreshers.channels() end
-        updateStatus()
-    end, 210, -260, 140)
+    local current = label(parent, "", "GameFontNormal", 16, -292)
     button(parent, L.uiChannelsAuto, function()
         addon.db.channel.forced = nil
-        forced:SetText("")
         addon.RefreshChannels()
-        if ui.refreshers.channels then ui.refreshers.channels() end
         updateStatus()
-    end, 358, -260, 140)
+        addon.RefreshUI()
+    end, 16, -320, 130)
+    button(parent, L.uiChannelsRedetect, function()
+        addon.RefreshChannels()
+        updateStatus()
+        addon.RefreshUI()
+    end, 158, -320, 140)
+
+    local rows = {}
+    local function ensureRow(index)
+        local row = rows[index]
+        if not row then
+            row = create("Frame", list)
+            row:SetSize(440, 20)
+            row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            row.text:SetPoint("LEFT", row, "LEFT", 0, 0)
+            row.text:SetWidth(340)
+            row.text:SetJustifyH("LEFT")
+            row.use = button(row, L.uiChannelUse, function()
+                if row.id then
+                    addon.db.channel.forced = row.id
+                    addon.RefreshChannels()
+                    updateStatus()
+                    addon.RefreshUI()
+                end
+            end, 0, 0, 60, 18)
+            row.use:ClearAllPoints()
+            row.use:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 2)
+            rows[index] = row
+        end
+        return row
+    end
 
     return function()
         addon.RefreshChannels()
-        clearLines(list)
         local channels = addon.joinedChannels or {}
+        for _, row in ipairs(rows) do
+            row:Hide()
+        end
         if #channels == 0 then
-            addLine(list, L.uiChannelsNone, -4)
-            return
+            local row = ensureRow(1)
+            row.id = nil
+            row:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -4)
+            row.text:SetText(L.uiChannelsNone)
+            row.use:Hide()
+            row:Show()
+        else
+            for index, channel in ipairs(channels) do
+                local row = ensureRow(index)
+                row.id = channel.id
+                row:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -4 - (index - 1) * 22)
+                local forced = addon.db.channel.forced
+                local isCurrent = forced ~= nil and tostring(forced) == tostring(channel.id)
+                local suffix = channel.trade and ("|cff40c040" .. L.uiChannelsTrade .. "|r") or ""
+                row.text:SetText(("%s%d - %s%s"):format(
+                    isCurrent and "|cffffcc00> |r" or "  ", tonumber(channel.id) or 0, channel.name, suffix))
+                row.use:Show()
+                row:Show()
+            end
         end
-        for index, channel in ipairs(channels) do
-            local suffix = channel.trade and ("|cff40c040" .. L.uiChannelsTrade .. "|r") or ""
-            addLine(list, ("%d - %s%s"):format(tonumber(channel.id) or 0, channel.name, suffix), -4 - (index - 1) * 18)
-        end
+        local forced = addon.db.channel.forced
+        current:SetText(L.uiChannelsCurrent:format(forced and tostring(forced) or L.uiChannelsAuto))
     end
 end
 
 -- Limits ----------------------------------------------------------------------
 
 builders.limits = function(parent)
-    local function numericRow(text, x, y, get, set, width)
-        label(parent, text, "GameFontNormal", x, y)
+    heading(parent, L.uiLimitsTitle, -16)
+    hint(parent, L.uiLimitsHint, -36)
+
+    local y = -62
+    local function numericRow(text, get, set)
+        label(parent, text, "GameFontHighlight", 16, y)
         local box
-        box = editBox(parent, x, y - 20, width or 90, function()
+        box = smallEdit(parent, 70, function()
             return tostring(get())
         end, function(value)
             local number = tonumber(value)
@@ -614,53 +768,58 @@ builders.limits = function(parent)
             else
                 box:SetText(tostring(get()))
             end
-        end)
-        return box
+        end, y + 2)
+        y = y - 34
     end
 
-    numericRow(L.uiLimitsPerPlayer, 18, -16, function()
+    numericRow(L.uiLimitsPerPlayer, function()
         return addon.db.limits.perPlayerMinutes
     end, function(value)
         addon.db.limits.perPlayerMinutes = value
     end)
-    numericRow(L.uiLimitsPerMinute, 150, -16, function()
+    numericRow(L.uiLimitsPerMinute, function()
         return addon.db.limits.perMinute
     end, function(value)
         addon.db.limits.perMinute = value
     end)
-    numericRow(L.uiLimitsPerDay, 282, -16, function()
+    numericRow(L.uiLimitsPerDay, function()
         return addon.db.limits.perDay
     end, function(value)
         addon.db.limits.perDay = value
     end)
 
-    makeDivider(parent, 18, -92, 560)
-    label(parent, L.uiBlacklist, "GameFontNormal", 18, -108)
+    makeDivider(parent, 16, y + 4, CONTENT_RIGHT)
+    heading(parent, L.uiBlacklist, y - 16)
 
     local blacklist = create("Frame", parent)
-    blacklist:SetPoint("TOPLEFT", parent, "TOPLEFT", 18, -130)
-    blacklist:SetSize(560, 120)
+    blacklist:SetPoint("TOPLEFT", parent, "TOPLEFT", 16, y - 38)
+    blacklist:SetSize(440, 110)
 
-    local name = editBox(parent, 18, -262, 180, function()
+    local name = edit(parent, y - 168, 16, 250, function()
         return ""
-    end, function() end)
+    end, function() end, 20)
 
-    button(parent, L.uiBlacklistAdd, function()
+    local addBtn = button(parent, L.uiBlacklistAdd, function()
         local text = name:GetText()
         if text and text ~= "" then
             addon.BlacklistAdd(text)
             name:SetText("")
             if ui.refreshers.limits then ui.refreshers.limits() end
         end
-    end, 210, -262, 100)
-    button(parent, L.uiBlacklistRemove, function()
+    end, 0, y - 196, 100)
+    addBtn:ClearAllPoints()
+    addBtn:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -116, y - 196)
+
+    local removeBtn = button(parent, L.uiBlacklistRemove, function()
         local text = name:GetText()
         if text and text ~= "" then
             addon.BlacklistRemove(text)
             name:SetText("")
             if ui.refreshers.limits then ui.refreshers.limits() end
         end
-    end, 318, -262, 100)
+    end, 0, y - 196, 100)
+    removeBtn:ClearAllPoints()
+    removeBtn:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -16, y - 196)
 
     return function()
         clearLines(blacklist)
@@ -681,34 +840,41 @@ end
 -- Statistics ------------------------------------------------------------------
 
 builders.stats = function(parent)
-    local lines = {}
-    local y = -18
-    local function row(key)
-        label(parent, L[key], "GameFontNormal", 18, y)
-        lines[key] = label(parent, "", "GameFontHighlight", 220, y)
-        y = y - 26
+    heading(parent, L.uiStatsTitle, -16)
+    hint(parent, L.uiStatsHint, -36)
+
+    local cards = {}
+    local function card(key, x, y)
+        local cardFrame = makePanel(parent, nil)
+        cardFrame:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+        cardFrame:SetSize(210, 48)
+        local title = label(cardFrame, L[key], "GameFontHighlightSmall", 10, -7)
+        title:SetTextColor(0.7, 0.68, 0.62)
+        local value = label(cardFrame, "", "GameFontNormalLarge", 10, -22)
+        value:SetTextColor(1, 0.82, 0.35)
+        cards[key] = value
     end
 
-    row("uiStatsContacts")
-    row("uiStatsAccepted")
-    row("uiStatsTrades")
-    row("uiStatsTips")
-    row("uiStatsToday")
+    card("uiStatsContacts", 16, -58)
+    card("uiStatsAccepted", 234, -58)
+    card("uiStatsTrades", 16, -110)
+    card("uiStatsTips", 234, -110)
+    card("uiStatsToday", 16, -162)
 
-    makeDivider(parent, 18, y - 6, 560)
-    label(parent, L.uiStatsTop, "GameFontNormal", 18, y - 24)
+    makeDivider(parent, 16, -220, CONTENT_RIGHT)
+    heading(parent, L.uiStatsTop, -236)
     local top = create("Frame", parent)
-    top:SetPoint("TOPLEFT", parent, "TOPLEFT", 18, y - 46)
-    top:SetSize(560, 160)
+    top:SetPoint("TOPLEFT", parent, "TOPLEFT", 16, -258)
+    top:SetSize(440, 130)
 
     return function()
         addon.ResetDaily()
         local stats = addon.db.stats
-        lines.uiStatsContacts:SetText(tostring(stats.contacts or 0))
-        lines.uiStatsAccepted:SetText(tostring(stats.accepted or 0))
-        lines.uiStatsTrades:SetText(tostring(stats.trades or 0))
-        lines.uiStatsTips:SetText(("%s (%d)"):format(addon.MoneyString(stats.tips or 0), stats.tipCount or 0))
-        lines.uiStatsToday:SetText(tostring(stats.dayContacts or 0))
+        cards.uiStatsContacts:SetText(tostring(stats.contacts or 0))
+        cards.uiStatsAccepted:SetText(tostring(stats.accepted or 0))
+        cards.uiStatsTrades:SetText(tostring(stats.trades or 0))
+        cards.uiStatsTips:SetText(("%s (%d)"):format(addon.MoneyString(stats.tips or 0), stats.tipCount or 0))
+        cards.uiStatsToday:SetText(tostring(stats.dayContacts or 0))
 
         clearLines(top)
         local sorted = {}
@@ -725,10 +891,10 @@ builders.stats = function(parent)
             addLine(top, L.uiStatsNone, -4)
             return
         end
-        for index = 1, math.min(#sorted, 6) do
+        for index = 1, math.min(#sorted, 8) do
             local service = addon.servicesByID[sorted[index].id]
             local name = service and addon.ServiceName(service) or sorted[index].id
-            addLine(top, ("%s: %d"):format(name, sorted[index].count), -4 - (index - 1) * 18)
+            addLine(top, ("%s: %d"):format(name, sorted[index].count), -4 - (index - 1) * 20)
         end
     end
 end
@@ -747,7 +913,7 @@ local function ensureFrame()
     if ui.frame then
         return ui.frame
     end
-    local frame = makePanel(UIParent, "TradeBrokerFrame")
+    local frame = makePanel(UIParent, "TradeBrokerFrame", true)
     frame:SetSize(WIDTH, HEIGHT)
     frame:SetFrameStrata("DIALOG")
     frame:SetClampedToScreen(true)
@@ -785,21 +951,26 @@ local function ensureFrame()
         frame:Hide()
     end)
 
-    makeDivider(frame, 20, -44, WIDTH - 40)
+    makeDivider(frame, 20, -44, 20)
+
+    local sidebar = makePanel(frame, nil, true)
+    sidebar:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -56)
+    sidebar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 30)
+    sidebar:SetWidth(SIDEBAR - 22)
 
     for index, key in ipairs(tabOrder) do
-        local btn = CreateFrame("Button", nil, frame)
-        btn:SetSize(120, 26)
-        btn:SetPoint("TOPLEFT", frame, "TOPLEFT", 28, -62 - (index - 1) * 30)
+        local btn = CreateFrame("Button", nil, sidebar)
+        btn:SetSize(116, 26)
+        btn:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 8, -14 - (index - 1) * 28)
 
         local text = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        text:SetPoint("LEFT", btn, "LEFT", 10, 0)
+        text:SetPoint("LEFT", btn, "LEFT", 12, 0)
         text:SetText(L[tabTitleKeys[key]])
         text:SetTextColor(0.85, 0.82, 0.75)
 
         local marker = btn:CreateTexture(nil, "OVERLAY")
         marker:SetSize(3, 18)
-        marker:SetPoint("LEFT", btn, "LEFT", -8, 0)
+        marker:SetPoint("LEFT", btn, "LEFT", -6, 0)
         marker:SetColorTexture(1, 0.8, 0.35)
         marker:Hide()
 
@@ -819,16 +990,17 @@ local function ensureFrame()
         ui.tabs[key] = btn
     end
 
-    ui.content = makePanel(frame)
-    ui.content:SetPoint("TOPLEFT", frame, "TOPLEFT", 158, -56)
-    ui.content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, 34)
+    ui.content = makePanel(frame, nil, false)
+    ui.content:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDEBAR, -56)
+    ui.content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 30)
 
     ui.status = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    ui.status:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 26, 16)
+    ui.status:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 26, 12)
     ui.status:SetTextColor(0.8, 0.78, 0.7)
 
     frame:SetScript("OnShow", function()
         updateStatus()
+        addon.RefreshHUD()
     end)
 
     if type(UISpecialFrames) == "table" then
@@ -882,4 +1054,114 @@ function addon.RefreshUI()
         end
         updateStatus()
     end
+    addon.RefreshHUD()
+end
+
+-- On-screen HUD ----------------------------------------------------------------
+
+local function saveHUDPosition(frame)
+    if not addon.db.ui then
+        addon.db.ui = {}
+    end
+    local point, _, _, x, y = frame:GetPoint(1)
+    addon.db.ui.hudPoint = { point = point, x = x, y = y }
+end
+
+local function ensureHUD()
+    if hud.frame then
+        return hud.frame
+    end
+    local frame = makePanel(UIParent, "TradeBrokerHUD", true)
+    frame:SetSize(230, 76)
+    frame:SetFrameStrata("MEDIUM")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", function(self)
+        self:StartMoving()
+    end)
+    frame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        saveHUDPosition(self)
+    end)
+    frame:SetScript("OnMouseUp", function(self, mouseButton)
+        if mouseButton == "RightButton" then
+            addon.OpenUI()
+        end
+    end)
+
+    local saved = addon.db.ui and addon.db.ui.hudPoint
+    if type(saved) == "table" and saved.point then
+        frame:SetPoint(saved.point, UIParent, saved.point, saved.x or 0, saved.y or 0)
+    else
+        frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -140)
+    end
+
+    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -12)
+    title:SetText("TradeBroker")
+    title:SetTextColor(1, 0.82, 0.35)
+
+    hud.dot = frame:CreateTexture(nil, "OVERLAY")
+    hud.dot:SetSize(8, 8)
+    hud.dot:SetPoint("LEFT", title, "RIGHT", 8, 0)
+    hud.dot:SetColorTexture(0.4, 0.9, 0.4, 1)
+
+    hud.status = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hud.status:SetPoint("LEFT", hud.dot, "RIGHT", 6, 0)
+
+    hud.today = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hud.today:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -30)
+
+    hud.tips = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hud.tips:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -46)
+
+    hud.last = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hud.last:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -62)
+    hud.last:SetTextColor(0.7, 0.68, 0.62)
+
+    hud.frame = frame
+    return frame
+end
+
+function addon.RefreshHUD()
+    if not addon.db then
+        return
+    end
+    if not addon.db.hud then
+        if hud.frame then
+            hud.frame:Hide()
+        end
+        return
+    end
+    local frame = ensureHUD()
+    frame:Show()
+
+    if addon.db.enabled then
+        hud.dot:SetColorTexture(0.4, 0.9, 0.4, 1)
+        hud.status:SetText(addon.db.dryRun and L.uiHudDutyDry or L.uiHudDutyLive)
+    else
+        hud.dot:SetColorTexture(0.8, 0.35, 0.3, 1)
+        hud.status:SetText(L.uiHudDutyOff)
+    end
+
+    addon.ResetDaily()
+    local stats = addon.db.stats
+    hud.today:SetText(L.uiHudToday:format(stats.dayContacts or 0, addon.db.limits.perDay or 200))
+    hud.tips:SetText(L.uiHudTips:format(addon.MoneyString(stats.tips or 0)))
+    local last = addon.hudLastService or L.uiHudNone
+    if #last > 32 then
+        last = last:sub(1, 29) .. "..."
+    end
+    hud.last:SetText(L.uiHudLast:format(last))
+end
+
+function addon.ToggleHUD(value)
+    if type(value) ~= "boolean" then
+        value = not addon.db.hud
+    end
+    addon.db.hud = value
+    addon.Print(value and L.uiHudOn or L.uiHudOff)
+    addon.RefreshHUD()
 end

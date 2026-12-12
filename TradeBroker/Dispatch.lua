@@ -141,6 +141,8 @@ function addon.Respond(service, player, opts)
     if not opts.test then
         addon.PlayAlert()
         addon.MarkAnswered(player)
+        addon.hudLastService = ("%s -> %s"):format(addon.ServiceName(service), addon.ShortName(player))
+        addon.RefreshHUD()
     end
 
     if addon.db.dryRun or opts.test then
@@ -262,6 +264,7 @@ local function drainQueue()
             end
         end
         addon.Print(addon.L.whisperSent:format(addon.ShortName(item.target), item.serviceName or "?"))
+        addon.RefreshHUD()
         if item.invite then
             addon.QueueInvite(item.target, item.serviceName)
         end

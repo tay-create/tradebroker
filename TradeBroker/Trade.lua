@@ -289,6 +289,7 @@ function addon.ConfirmTip(info, tip)
     stats.tips = (stats.tips or 0) + tip
     stats.tipCount = (stats.tipCount or 0) + 1
     addon.Print(addon.L.tipReceived:format(addon.ShortName(info.name or "?"), addon.MoneyString(tip)))
+    addon.RefreshHUD()
     addon.ScheduleThanks(info, tip)
 end
 

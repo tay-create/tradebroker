@@ -33,6 +33,7 @@ Copy the `TradeBroker` folder into
 | `/tb on` / `/tb off` | start or stop the duty shift |
 | `/tb dry on\|off` | dry run (default on): report only, never send |
 | `/tb ui` | open the configuration panel (same settings as the commands) |
+| `/tb hud on\|off` | small on-screen status HUD (right-click it to open the panel) |
 | `/tb channels` | list joined channels and which look like city trade |
 | `/tb channel <number>` | force a channel |
 | `/tb channel auto` | back to automatic detection |

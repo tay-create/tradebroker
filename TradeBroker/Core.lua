@@ -69,6 +69,9 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
         addon.RefreshSpellbook()
         addon.RefreshChannels()
         addon.ResetDaily()
+        if addon.RefreshHUD then
+            addon.RefreshHUD()
+        end
         if addon.db.lastSeenVersion ~= addon.version then
             addon.db.lastSeenVersion = addon.version
             addon.Print(L.loaded:format(addon.version))
@@ -143,6 +146,7 @@ local function printHelp()
     addon.Print(L.helpChannels)
     addon.Print(L.helpChannel)
     addon.Print(L.helpUI)
+    addon.Print(L.helpHUD)
     addon.Print(L.helpTest)
     addon.Print(L.helpDump)
     addon.Print(L.helpDumpSpells)
@@ -676,6 +680,17 @@ local function onSlash(message)
             addon.ToggleUI()
         else
             addon.Print(L.uiUnavailable)
+        end
+    elseif command == "hud" then
+        if addon.ToggleHUD then
+            local value = string.lower(rest)
+            if value == "on" or value == "1" then
+                addon.ToggleHUD(true)
+            elseif value == "off" or value == "0" then
+                addon.ToggleHUD(false)
+            else
+                addon.ToggleHUD()
+            end
         end
     elseif command == "dump" then
         local sub = string.lower(rest)

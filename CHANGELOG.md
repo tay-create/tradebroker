@@ -14,7 +14,9 @@
 - Matching only offers services tied at the highest cue score, so fallbacks no longer answer the wrong request; `LFW`/`WTS` advertisements are excluded.
 - Saved variables migrated to `dbVersion = 2`; the English thank-you preset is the default in every client language.
 - New configuration panel (`/tb ui`): Geral, Serviços, Mensagens, Som, Canais, Limites and Estatísticas tabs, writing the same saved settings as the slash commands. Window position and last tab are stored in `TradeBrokerDB.ui`.
-- Verified with a 136-check LuaJIT smoke harness. In-game whisper/invite/trade validation is still pending.
+- Panel redesigned after in-game feedback: fields are anchored inside the window, limits are stacked rows instead of overlapping columns, every service row shows its effective price, channels can be picked from the list, and the sound tab explains each control.
+- New small on-screen HUD (`/tb hud on|off`): duty state, today's contacts, tips and the last service, movable and saved in `TradeBrokerDB.ui.hudPoint`. Right-click it to open the panel.
+- Verified with a 139-check LuaJIT smoke harness. In-game whisper/invite/trade validation is still pending.
 
 ## 0.1.4 - 2026-12-11
 

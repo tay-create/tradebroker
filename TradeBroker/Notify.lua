@@ -1,27 +1,56 @@
--- Alert sound played when a client is found (and optionally on other events).
--- The client API differs across versions: newer clients expose PlaySoundFile,
--- older ones only PlaySound with a path. Both calls are protected so a missing
--- sound file never breaks the addon.
+-- Alert sound played when a client is found.
+--
+-- This client accepts both APIs:
+--   PlaySoundFile(path, channel)  - a file shipped with the addon
+--   PlaySound(id, channel)        - a numeric SoundKit id
+-- The default is a bundled chime, so the alert never depends on a Blizzard
+-- path that may not exist in this client build.
 local _, addon = ...
 
--- Ordered list used by /tb sound list.
-addon.soundPresetOrder = { "whisper", "ping", "levelup", "auction", "click" }
+addon.alertSoundFile = "Interface/AddOns/TradeBroker/sounds/alert.ogg"
 
+-- Ordered list used by /tb sound list.
+addon.soundPresetOrder = { "chime", "bell", "alarm", "auction", "click" }
+
+-- Each preset is either a bundled file or a SoundKit id known to work in this
+-- client (the ids below are used by Attune and DBM on Forever).
 addon.soundPresets = {
-    whisper = "Sound\\Interface\\iTellMessage.wav",
-    ping = "Sound\\Interface\\MapPing.wav",
-    levelup = "Sound\\Interface\\LevelUp.wav",
-    auction = "Sound\\Interface\\AuctionWindowOpen.wav",
-    click = "Sound\\Interface\\igMainMenuOptionCheckBoxOn.wav",
+    chime = { file = addon.alertSoundFile },
+    bell = { id = 6675 },     -- BellTollTribal
+    alarm = { id = 567478 },  -- DBM warning sound
+    auction = { id = 5275 },  -- AuctionWindowClose
+    click = { id = 856 },     -- IG_MAINMENU_OPTION_CHECKBOX_ON
 }
 
-function addon.SoundPath()
+-- Older builds used whisper/ping/levelup names. Map them to the new presets so
+-- saved settings keep working after the update.
+addon.soundPresetAliases = {
+    whisper = "chime",
+    ping = "bell",
+    levelup = "alarm",
+}
+
+function addon.MigrateSound()
+    local sound = addon.db and addon.db.sound
+    if not sound then
+        return
+    end
+    local preset = sound.preset
+    if preset and addon.soundPresetAliases[preset] then
+        sound.preset = addon.soundPresetAliases[preset]
+    end
+    if preset and not addon.soundPresets[sound.preset] and not addon.soundPresetAliases[preset] then
+        sound.preset = "chime"
+    end
+end
+
+function addon.SoundSpec()
     local config = addon.db and addon.db.sound or addon.defaults.sound
     local file = config.file
     if type(file) == "string" and file ~= "" then
-        return file
+        return { file = file, custom = true }
     end
-    return addon.soundPresets[config.preset or "whisper"] or addon.soundPresets.whisper
+    return addon.soundPresets[config.preset or "chime"] or addon.soundPresets.chime
 end
 
 function addon.SoundPresetName()
@@ -30,7 +59,22 @@ function addon.SoundPresetName()
     if type(file) == "string" and file ~= "" then
         return "custom"
     end
-    return config.preset or "whisper"
+    local preset = config.preset or "chime"
+    if addon.soundPresetAliases[preset] then
+        return addon.soundPresetAliases[preset]
+    end
+    if not addon.soundPresets[preset] then
+        return "chime"
+    end
+    return preset
+end
+
+function addon.SoundDetail()
+    local spec = addon.SoundSpec()
+    if spec.id then
+        return "SoundKit " .. tostring(spec.id)
+    end
+    return spec.file
 end
 
 -- force = true plays the sound even when the alert is disabled, so
@@ -41,15 +85,17 @@ function addon.PlayAlert(force)
         return false
     end
 
-    local path = addon.SoundPath()
-    local played = false
+    local spec = addon.SoundSpec()
 
-    if type(PlaySoundFile) == "function" then
-        played = pcall(PlaySoundFile, path, "Master")
-    end
-    if not played and type(PlaySound) == "function" then
-        played = pcall(PlaySound, path)
+    if spec.id then
+        if type(PlaySound) ~= "function" then
+            return false
+        end
+        return pcall(PlaySound, spec.id, "Master")
     end
 
-    return played and true or false
+    if type(PlaySoundFile) ~= "function" then
+        return false
+    end
+    return pcall(PlaySoundFile, spec.file, "Master")
 end

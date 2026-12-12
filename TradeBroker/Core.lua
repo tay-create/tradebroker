@@ -135,9 +135,12 @@ end
 
 local function printSounds()
     addon.Print(L.soundListHeader)
+    local current = addon.SoundPresetName()
     for _, key in ipairs(addon.soundPresetOrder) do
-        local current = addon.db.sound.preset == key and addon.db.sound.file == ""
-        addon.Print(L.soundListRow:format(key, addon.soundPresets[key], current and L.soundCurrent or ""))
+        local spec = addon.soundPresets[key]
+        local detail = spec.id and ("SoundKit " .. tostring(spec.id)) or spec.file
+        local suffix = (current == key) and L.soundCurrent or ""
+        addon.Print(L.soundListRow:format(key, detail, suffix))
     end
     if addon.db.sound.file and addon.db.sound.file ~= "" then
         addon.Print(L.soundListRow:format("custom", addon.db.sound.file, L.soundCurrent))
@@ -233,7 +236,7 @@ local function onSlash(message)
             addon.Print(L.statusSoundOff)
         elseif value == "test" or value == "teste" or value == "testar" or value == "probar" then
             if addon.PlayAlert(true) then
-                addon.Print(L.soundTest)
+                addon.Print(L.soundTest:format(addon.SoundPresetName(), addon.SoundDetail()))
             else
                 addon.Print(L.soundUnavailable)
             end

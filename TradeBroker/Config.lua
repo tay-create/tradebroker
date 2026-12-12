@@ -3,7 +3,7 @@ local _, addon = ...
 
 local L = addon.L
 
-addon.version = "0.1.1"
+addon.version = "0.1.2"
 
 addon.defaults = {
     enabled = false,
@@ -14,7 +14,7 @@ addon.defaults = {
     price = L.priceDefault,
     sound = {
         enabled = true,
-        preset = "whisper",
+        preset = "chime",
         -- Optional full path; when set it overrides the preset.
         file = "",
     },
@@ -83,6 +83,9 @@ function addon.InitDB()
     end
     copyDefaults(TradeBrokerDB, addon.defaults)
     addon.db = TradeBrokerDB
+    if addon.MigrateSound then
+        addon.MigrateSound()
+    end
     return TradeBrokerDB
 end
 

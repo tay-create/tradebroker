@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2 - 2026-12-11
+
+- Fixed the alert sound: this client plays SoundKit ids or bundled files, not the old `Sound\Interface\...` paths, so the alert was silent.
+- The default alert is now a bundled chime (`sounds/alert.ogg`) played through `PlaySoundFile`.
+- Presets are now `chime`, `bell`, `alarm`, `auction` and `click`, using SoundKit ids confirmed in this client (6675, 567478, 5275, 856).
+- Old preset names (`whisper`, `ping`, `levelup`) migrate automatically.
+- `/tb sound test` now reports the active preset and the SoundKit id or file path.
+- Custom files still work through `TradeBrokerDB.sound.file`.
+
 ## 0.1.1 - 2026-12-11
 
 - Added the found-client alert sound, on by default, played when a request matches and the character can serve it.

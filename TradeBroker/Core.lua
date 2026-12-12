@@ -30,7 +30,8 @@ local function onChannelMessage(message, player, channelName, channelIndex)
     if isSecret(message) or isSecret(player) then
         return
     end
-    if player == (UnitName and UnitName("player")) then
+    local myName = UnitName and UnitName("player") or nil
+    if myName and addon.PlayerKey(player) == addon.PlayerKey(myName) then
         return
     end
     if not addon.IsWatchedChannel(channelName, channelIndex) then

@@ -75,6 +75,17 @@ function addon.TradeReset()
     pendingThanks = {}
 end
 
+-- The money of a completed trade can arrive just after the window closes, so
+-- check it a few times instead of trusting a single read. Every check is
+-- idempotent: once the tip is confirmed, later calls return.
+local function scheduleTipChecks()
+    for _, delay in ipairs({ 0.6, 1.5, 3, 4 }) do
+        addon.After(delay, function()
+            addon.ResolveTip("money check", delay >= 4)
+        end)
+    end
+end
+
 -- Called by tests and by the event frame.
 function addon.TradeOnEvent(event, ...)
     if event == "TRADE_SHOW" then
@@ -135,11 +146,7 @@ function addon.TradeOnEvent(event, ...)
                 polled = false,
             }
             if (closing.offered or 0) > 0 then
-                for _, delay in ipairs({ 0.6, 1.5, 3, 4 }) do
-                    addon.After(delay, function()
-                        addon.ResolveTip("money check", delay >= 4)
-                    end)
-                end
+                scheduleTipChecks()
             end
         end
         return
@@ -226,6 +233,7 @@ function addon.CompleteTrade(why)
             completed = true,
             counted = true,
         }
+        scheduleTipChecks()
     end
     lastClosed.serviceID = serviceID
     addon.ResolveTip(why, false)

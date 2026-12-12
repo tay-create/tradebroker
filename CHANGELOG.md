@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.4 - 2026-12-11
+
+- Louder default alert: the bundled chime is now a brighter two-note bell, peak-normalized to -0.1 dB (mean -8 dB) instead of the previous soft sine.
+- Added alert volume: every preset (`chime`, `bell`, `alarm`, `auction`, `click`) ships as ten pre-rendered files from 10% to 100%, selected by `TradeBrokerDB.sound.volume`.
+- `/tb sound volume`, `/tb sound volume <0-100>` sets or shows the volume; values are rounded to the nearest 10 and 0 mutes.
+- `/tb sound test` and `/tb status` now report the volume alongside the preset.
+- Custom files still override the preset and use their own level.
+- Configuration UI/UX is in scope; see `docs/UI_SCOPE.md`.
+
 ## 0.1.2 - 2026-12-11
 
 - Fixed the alert sound: this client plays SoundKit ids or bundled files, not the old `Sound\Interface\...` paths, so the alert was silent.

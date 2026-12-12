@@ -9,7 +9,7 @@ and invites them to the group.
 
 ## Status
 
-`0.1.2` — foundation: channel detection, request parsing, capability checks,
+`0.1.4` — foundation: channel detection, request parsing, capability checks,
 dry-run responder and an audible alert when a client is found. Whisper and
 invite are implemented but **dry run is on by default**, so nothing is sent
 until you turn it off.
@@ -31,6 +31,7 @@ Copy the `TradeBroker` folder into
 | `/tb sound test` | play the alert sound now |
 | `/tb sound list` | list the available presets |
 | `/tb sound <preset>` | use `chime`, `bell`, `alarm`, `auction` or `click` |
+| `/tb sound volume <0-100>` | alert volume (default 100, 0 = mute) |
 | `/tb channels` | list joined channels and which look like city trade |
 | `/tb channel <number>` | force a channel |
 | `/tb channel auto` | back to automatic detection |
@@ -57,14 +58,16 @@ When a request matches and your character can serve it, TradeBroker plays a
 short sound so you never miss a client while looking away. It is on by default
 and works in dry run too, which makes testing easy.
 
-The default is a **bundled chime** (`sounds/alert.ogg`), so it does not depend
-on any Blizzard sound path. The other presets use SoundKit ids that work in this
-client: `bell`, `alarm`, `auction` and `click`.
+The default is a **bundled chime**, with every preset pre-rendered at ten
+volume steps (10% to 100%). `volume 40` plays `alert_chime_40.ogg`, `volume 90`
+plays `alert_chime_90.ogg`, and `volume 0` mutes the alert.
 
 - `/tb sound off` / `/tb sound on` toggles it.
-- `/tb sound test` plays it on demand and reports the preset and id/path.
+- `/tb sound test` plays it on demand and reports preset, volume and file.
 - `/tb sound list` shows the presets and which one is active.
-- A custom file can be set in `TradeBrokerDB.sound.file` (full client path).
+- `/tb sound volume <0-100>` sets the volume; values are rounded to the nearest 10.
+- A custom file can be set in `TradeBrokerDB.sound.file`; custom files ignore
+  the addon volume and use their own level.
 
 `/tb test` never plays the sound, so simulations stay quiet.
 
@@ -84,6 +87,10 @@ A service is only offered when:
 - `0.3.0` — statistics, queue, blacklist, direct whisper answering, channel
   patterns in the UI.
 - `1.0.0` — icon, PT/EN/ES polish, docs and CurseForge release.
+
+The configuration panel is already in scope; see `docs/UI_SCOPE.md` for the
+planned tabs, including a volume slider bound to the same setting used by
+`/tb sound volume`.
 
 ## License
 

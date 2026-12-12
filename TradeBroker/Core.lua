@@ -89,6 +89,7 @@ local function printHelp()
     addon.Print(L.helpStatus)
     addon.Print(L.helpDry)
     addon.Print(L.helpSound)
+    addon.Print(L.helpSoundVolume)
     addon.Print(L.helpChannels)
     addon.Print(L.helpChannel)
     addon.Print(L.helpTest)
@@ -109,7 +110,7 @@ local function printStatus()
     local limits = addon.db.limits
     addon.Print(L.statusLimits:format(limits.perPlayerMinutes, limits.perMinute, limits.perDay))
     if addon.db.sound and addon.db.sound.enabled then
-        addon.Print(L.statusSoundOn:format(addon.SoundPresetName()))
+        addon.Print(L.statusSoundOn:format(addon.SoundPresetName(), addon.SoundVolume()))
     else
         addon.Print(L.statusSoundOff)
     end
@@ -137,13 +138,15 @@ local function printSounds()
     addon.Print(L.soundListHeader)
     local current = addon.SoundPresetName()
     for _, key in ipairs(addon.soundPresetOrder) do
-        local spec = addon.soundPresets[key]
-        local detail = spec.id and ("SoundKit " .. tostring(spec.id)) or spec.file
         local suffix = (current == key) and L.soundCurrent or ""
-        addon.Print(L.soundListRow:format(key, detail, suffix))
+        addon.Print(L.soundListRow:format(key, addon.SoundFileFor(key, 100), suffix))
     end
     if addon.db.sound.file and addon.db.sound.file ~= "" then
         addon.Print(L.soundListRow:format("custom", addon.db.sound.file, L.soundCurrent))
+    end
+    addon.Print(L.soundVolumeCurrent:format(addon.SoundVolume()))
+    if addon.SoundVolume() == 0 then
+        addon.Print(L.soundMuted)
     end
 end
 
@@ -227,33 +230,50 @@ local function onSlash(message)
         end
         addon.Print(addon.db.dryRun and L.statusDry or L.statusLive)
     elseif command == "sound" or command == "som" or command == "sonido" then
-        local value = string.lower(rest)
-        if value == "on" or value == "1" then
+        local sub, arg = string.match(rest, "^(%S*)%s*(.-)%s*$")
+        sub = string.lower(sub or "")
+        arg = (arg or ""):gsub("%%", "")
+
+        if sub == "on" or sub == "1" then
             addon.db.sound.enabled = true
-            addon.Print(L.statusSoundOn:format(addon.SoundPresetName()))
-        elseif value == "off" or value == "0" then
+            addon.Print(L.statusSoundOn:format(addon.SoundPresetName(), addon.SoundVolume()))
+        elseif sub == "off" or sub == "0" then
             addon.db.sound.enabled = false
             addon.Print(L.statusSoundOff)
-        elseif value == "test" or value == "teste" or value == "testar" or value == "probar" then
-            if addon.PlayAlert(true) then
-                addon.Print(L.soundTest:format(addon.SoundPresetName(), addon.SoundDetail()))
+        elseif sub == "test" or sub == "teste" or sub == "testar" or sub == "probar" then
+            if addon.SoundVolume() == 0 then
+                addon.Print(L.soundMuted)
+            elseif addon.PlayAlert(true) then
+                addon.Print(L.soundTest:format(addon.SoundPresetName(), addon.SoundVolume(), addon.SoundDetail()))
             else
                 addon.Print(L.soundUnavailable)
             end
-        elseif value == "list" or value == "lista" then
+        elseif sub == "volume" or sub == "vol" or sub == "volumen" then
+            if arg == "" then
+                addon.Print(L.soundVolumeCurrent:format(addon.SoundVolume()))
+            else
+                local number = tonumber(arg)
+                if not number then
+                    addon.Print(L.soundVolumeInvalid)
+                else
+                    addon.db.sound.volume = math.max(0, math.min(100, math.floor(number + 0.5)))
+                    addon.Print(L.soundVolumeSet:format(addon.db.sound.volume))
+                end
+            end
+        elseif sub == "list" or sub == "lista" then
             printSounds()
-        elseif value ~= "" then
-            if addon.soundPresets[value] then
-                addon.db.sound.preset = value
+        elseif sub ~= "" then
+            if addon.soundPresets[sub] then
+                addon.db.sound.preset = sub
                 addon.db.sound.file = ""
-                addon.Print(L.soundSet:format(value))
+                addon.Print(L.soundSet:format(sub))
             else
                 addon.Print(L.soundUnknown)
             end
         else
             addon.db.sound.enabled = not addon.db.sound.enabled
             if addon.db.sound.enabled then
-                addon.Print(L.statusSoundOn:format(addon.SoundPresetName()))
+                addon.Print(L.statusSoundOn:format(addon.SoundPresetName(), addon.SoundVolume()))
             else
                 addon.Print(L.statusSoundOff)
             end

@@ -3,7 +3,7 @@ local _, addon = ...
 
 local L = addon.L
 
-addon.version = "0.1.2"
+addon.version = "0.1.4"
 
 addon.defaults = {
     enabled = false,
@@ -15,7 +15,8 @@ addon.defaults = {
     sound = {
         enabled = true,
         preset = "chime",
-        -- Optional full path; when set it overrides the preset.
+        volume = 100,
+        -- Optional full path; when set it overrides the preset and its volume.
         file = "",
     },
     channel = {

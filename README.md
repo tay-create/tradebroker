@@ -32,6 +32,7 @@ Copy the `TradeBroker` folder into
 | `/tb` or `/tb status` | show shift, dry run, channel, limits, tips and sound |
 | `/tb on` / `/tb off` | start or stop the duty shift |
 | `/tb dry on\|off` | dry run (default on): report only, never send |
+| `/tb ui` | open the configuration panel (same settings as the commands) |
 | `/tb channels` | list joined channels and which look like city trade |
 | `/tb channel <number>` | force a channel |
 | `/tb channel auto` | back to automatic detection |
@@ -85,6 +86,28 @@ sessions.
 
 `/tradebroker` and `/plantao` also work.
 
+## Configuration panel
+
+`/tb ui` opens a movable panel with the same settings as the commands, so
+nothing has to be typed in chat:
+
+- **Geral** — duty shift, dry run, invite, skip when grouped, tip thanks and the
+  default price.
+- **Serviços** — every catalog service with an enable checkbox and its own
+  price field.
+- **Mensagens** — offer and thank-you messages, variable reference and a live
+  preview.
+- **Som** — alert on/off, preset, volume slider (10% steps), test button and a
+  custom file field.
+- **Canais** — detected channels, forced channel and re-detect.
+- **Limites** — replies per player, whispers per minute, contacts per day and
+  the blacklist.
+- **Estatísticas** — contacts, accepted invites, trades, tips, today's counter
+  and the top services.
+
+The panel position and last tab are saved in `TradeBrokerDB.ui`. Everything it
+changes is visible to the slash commands immediately and the other way around.
+
 ## How detection works
 
 Channels are matched by **name**, not by index, so `/5`, `/7` or `/9` all work:
@@ -133,12 +156,11 @@ water.
 ## Roadmap
 
 - `0.2.1` — dynamic recipe catalog for professions, more service cues.
-- `0.3.0` — configuration panel, direct whisper answering, channel patterns in
-  the UI.
+- `0.3.0` — direct whisper answering, deeper trade review and UI polish.
 - `1.0.0` — icon, PT/EN/ES polish, docs and CurseForge release.
 
-The configuration panel is already in scope; see `docs/UI_SCOPE.md` for the
-planned tabs, including a volume slider bound to the same setting used by
+The configuration panel is implemented; see `docs/UI_SCOPE.md` for the tab
+details, including the volume slider bound to the same setting used by
 `/tb sound volume`.
 
 ## License

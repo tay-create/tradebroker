@@ -40,6 +40,10 @@ addon.defaults = {
     services = {},
     -- Set of normalized player names that must never be answered.
     blacklist = {},
+    -- Configuration panel state (last tab, window position).
+    ui = {
+        tab = "general",
+    },
     -- Persistent per-player cooldowns (epoch seconds).
     cooldowns = {},
     -- Recent successful contacts (epoch seconds + service id).

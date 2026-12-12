@@ -142,6 +142,7 @@ local function printHelp()
     addon.Print(L.helpStats)
     addon.Print(L.helpChannels)
     addon.Print(L.helpChannel)
+    addon.Print(L.helpUI)
     addon.Print(L.helpTest)
     addon.Print(L.helpDump)
     addon.Print(L.helpDumpSpells)
@@ -670,6 +671,12 @@ local function onSlash(message)
         end
     elseif command == "test" or command == "teste" or command == "probar" then
         runTest(rest)
+    elseif command == "ui" or command == "config" or command == "interface" or command == "painel" then
+        if addon.ToggleUI then
+            addon.ToggleUI()
+        else
+            addon.Print(L.uiUnavailable)
+        end
     elseif command == "dump" then
         local sub = string.lower(rest)
         if sub == "spells" or sub == "feiticos" or sub == "hechizos" then
@@ -690,6 +697,9 @@ local function onSlash(message)
             addon.db.stats.dayContacts or 0))
     else
         addon.Print(L.unknownCommand)
+    end
+    if addon.RefreshUI then
+        addon.RefreshUI()
     end
 end
 

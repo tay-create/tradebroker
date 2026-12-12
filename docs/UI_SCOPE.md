@@ -1,7 +1,8 @@
 # Configuration UI scope
 
-Planned panel for TradeBroker. It writes the same `TradeBrokerDB` fields the
-slash commands already use, so nothing changes under the hood.
+Panel for TradeBroker, implemented in `TradeBroker/UI.lua` and opened with
+`/tb ui`. It writes the same `TradeBrokerDB` fields the slash commands already
+use, so nothing changes under the hood.
 
 ## Tabs
 
@@ -26,8 +27,8 @@ slash commands already use, so nothing changes under the hood.
 
 ## Order
 
-1. `0.2.0`: Geral, Serviços, Mensagens, Som.
-2. `0.3.0`: Canais, Limites, Estatísticas.
+1. `0.2.0`: Geral, Serviços, Mensagens, Som, Canais, Limites, Estatísticas (done).
+2. `0.3.0`: direct whisper answering and deeper UI polish.
 3. `1.0.0`: visual polish, icons and localization review.
 
 ## Notes

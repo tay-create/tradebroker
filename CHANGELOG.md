@@ -13,7 +13,8 @@
 - Expanded catalog to 27 services, adding shaman (water walking, water breathing, rebirth), druid (mark, rebirth, thorns, innervate), priest (fortitude, shadow protection, resurrection) and rogue (lockpick) coverage.
 - Matching only offers services tied at the highest cue score, so fallbacks no longer answer the wrong request; `LFW`/`WTS` advertisements are excluded.
 - Saved variables migrated to `dbVersion = 2`; the English thank-you preset is the default in every client language.
-- Verified with a 116-check LuaJIT smoke harness. In-game whisper/invite/trade validation is still pending.
+- New configuration panel (`/tb ui`): Geral, Serviços, Mensagens, Som, Canais, Limites and Estatísticas tabs, writing the same saved settings as the slash commands. Window position and last tab are stored in `TradeBrokerDB.ui`.
+- Verified with a 136-check LuaJIT smoke harness. In-game whisper/invite/trade validation is still pending.
 
 ## 0.1.4 - 2026-12-11
 

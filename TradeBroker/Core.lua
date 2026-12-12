@@ -385,6 +385,9 @@ local function runTest(text)
     addon.Respond(service, player, { test = true })
 end
 
+-- The configuration panel runs the same simulation from a text box.
+addon.RunTest = runTest
+
 local function splitFirst(text)
     text = (text or ""):gsub("^%s+", "")
     local first, rest = string.match(text, "^(%S*)%s*(.-)%s*$")
@@ -561,8 +564,15 @@ local function onSlash(message)
     local command, rest = splitFirst(message)
     command = string.lower(command)
 
-    if command == "" or command == "status" then
+    if command == "status" then
         printStatus()
+    elseif command == "" then
+        -- Bare /tb is the main entry point now: open the panel.
+        if addon.ToggleUI then
+            addon.ToggleUI()
+        else
+            printStatus()
+        end
     elseif command == "on" or command == "ligar" or command == "activar" then
         addon.db.enabled = true
         addon.RefreshChannels()

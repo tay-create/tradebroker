@@ -16,7 +16,8 @@
 - New configuration panel (`/tb ui`): Geral, Serviços, Mensagens, Som, Canais, Limites and Estatísticas tabs, writing the same saved settings as the slash commands. Window position and last tab are stored in `TradeBrokerDB.ui`.
 - Panel redesigned after in-game feedback: fields are anchored inside the window, limits are stacked rows instead of overlapping columns, every service row shows its effective price, channels can be picked from the list, and the sound tab explains each control.
 - New small on-screen HUD (`/tb hud on|off`): duty state, today's contacts, tips and the last service, movable and saved in `TradeBrokerDB.ui.hudPoint`. Right-click it to open the panel.
-- Verified with a 139-check LuaJIT smoke harness. In-game whisper/invite/trade validation is still pending.
+- The panel now covers the remaining player actions: HUD toggle, a request test box (same as `/tb test`), and a blacklist clear button. Bare `/tb` opens the panel; `/tb status` still prints the status to chat.
+- Verified with a 141-check LuaJIT smoke harness. In-game whisper/invite/trade validation is still pending.
 
 ## 0.1.4 - 2026-12-11
 

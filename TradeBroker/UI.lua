@@ -436,7 +436,7 @@ builders.general = function(parent)
     local boxes = {}
     local function row(text, get, set)
         boxes[#boxes + 1] = checkbox(parent, text, get, set, 16, y)
-        y = y - 30
+        y = y - 28
     end
 
     row(L.uiDuty, function() return addon.db.enabled end, function(value)
@@ -459,10 +459,14 @@ builders.general = function(parent)
     row(L.uiTipThanks, function() return addon.db.tipThanks end, function(value)
         addon.db.tipThanks = value
     end)
+    row(L.uiShowHud, function() return addon.db.hud end, function(value)
+        addon.db.hud = value
+        addon.RefreshHUD()
+    end)
 
-    y = y - 6
+    y = y - 4
     makeDivider(parent, 16, y, CONTENT_RIGHT)
-    y = y - 22
+    y = y - 20
     label(parent, L.uiDefaultPrice, "GameFontNormal", 16, y)
     local price = edit(parent, y - 2, 130, CONTENT_RIGHT + 110, function()
         return addon.db.price or ""
@@ -476,10 +480,24 @@ builders.general = function(parent)
     reset:ClearAllPoints()
     reset:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -CONTENT_RIGHT, y + 2)
 
+    y = y - 36
+    makeDivider(parent, 16, y, CONTENT_RIGHT)
+    y = y - 18
+    heading(parent, L.uiTestTitle, y)
+    y = y - 22
+    local testText = edit(parent, y, 16, CONTENT_RIGHT + 110, function()
+        return ""
+    end, function() end, 20)
+    local testButton = button(parent, L.uiTestButton, function()
+        addon.RunTest(testText:GetText() or "")
+    end, 0, y + 1, 90)
+    testButton:ClearAllPoints()
+    testButton:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -CONTENT_RIGHT, y + 1)
+
     return function()
         local values = {
             addon.db.enabled, addon.db.dryRun, addon.db.invite,
-            addon.db.skipIfGrouped, addon.db.tipThanks,
+            addon.db.skipIfGrouped, addon.db.tipThanks, addon.db.hud,
         }
         for index, box in ipairs(boxes) do
             if box.SetChecked then
@@ -791,11 +809,18 @@ builders.limits = function(parent)
     makeDivider(parent, 16, y + 4, CONTENT_RIGHT)
     heading(parent, L.uiBlacklist, y - 16)
 
-    local blacklist = create("Frame", parent)
-    blacklist:SetPoint("TOPLEFT", parent, "TOPLEFT", 16, y - 38)
-    blacklist:SetSize(440, 110)
+    local clearBtn = button(parent, L.uiBlacklistClear, function()
+        addon.db.blacklist = {}
+        if ui.refreshers.limits then ui.refreshers.limits() end
+    end, 0, y - 18, 90)
+    clearBtn:ClearAllPoints()
+    clearBtn:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -CONTENT_RIGHT, y - 18)
 
-    local name = edit(parent, y - 168, 16, 250, function()
+    local blacklist = create("Frame", parent)
+    blacklist:SetPoint("TOPLEFT", parent, "TOPLEFT", 16, y - 42)
+    blacklist:SetSize(440, 90)
+
+    local name = edit(parent, y - 156, 16, 250, function()
         return ""
     end, function() end, 20)
 
@@ -806,9 +831,9 @@ builders.limits = function(parent)
             name:SetText("")
             if ui.refreshers.limits then ui.refreshers.limits() end
         end
-    end, 0, y - 196, 100)
+    end, 0, y - 154, 100)
     addBtn:ClearAllPoints()
-    addBtn:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -116, y - 196)
+    addBtn:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -116, y - 154)
 
     local removeBtn = button(parent, L.uiBlacklistRemove, function()
         local text = name:GetText()
@@ -817,9 +842,9 @@ builders.limits = function(parent)
             name:SetText("")
             if ui.refreshers.limits then ui.refreshers.limits() end
         end
-    end, 0, y - 196, 100)
+    end, 0, y - 154, 100)
     removeBtn:ClearAllPoints()
-    removeBtn:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -16, y - 196)
+    removeBtn:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -16, y - 154)
 
     return function()
         clearLines(blacklist)

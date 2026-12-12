@@ -29,7 +29,8 @@ Copy the `TradeBroker` folder into
 
 | Command | What it does |
 | --- | --- |
-| `/tb` or `/tb status` | show shift, dry run, channel, limits, tips and sound |
+| `/tb` | open the configuration panel |
+| `/tb status` | show shift, dry run, channel, limits, tips and sound |
 | `/tb on` / `/tb off` | start or stop the duty shift |
 | `/tb dry on\|off` | dry run (default on): report only, never send |
 | `/tb ui` | open the configuration panel (same settings as the commands) |

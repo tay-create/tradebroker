@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: TradeBroker
 ## Notes: On-duty broker for city trade channels: reads service requests, whispers an offer and invites the player.
-## Version: 0.1.4
+## Version: 0.2.0
 ## Author: tay-create
 ## SavedVariables: TradeBrokerDB
 
@@ -13,4 +13,5 @@ Channels.lua
 Dynamic.lua
 Match.lua
 Dispatch.lua
+Trade.lua
 Core.lua

@@ -5,14 +5,18 @@ On-duty broker for city trade channels in **WoW Forever (1.60.1 / Interface 1600
 TradeBroker watches the city trade channel, recognises service requests (summon,
 portal, mage water, enchant, lockpick and so on), checks whether **your own
 character** can actually provide the service, then whispers the player an offer
-and invites them to the group.
+and invites them to the group. When the trade closes with gold, it confirms the
+tip and thanks the customer after the money is really in your bags.
 
 ## Status
 
-`0.1.4` — foundation: channel detection, request parsing, capability checks,
-dry-run responder and an audible alert when a client is found. Whisper and
-invite are implemented but **dry run is on by default**, so nothing is sent
-until you turn it off.
+`0.2.0` — full service loop: detect the request, whisper, invite, track the
+trade, confirm the tip and send the thank-you. It also adds per-service price
+and message, daily/hourly limits, a persistent cooldown, a blacklist, recent
+customer tracking and basic statistics.
+
+**Dry run is on by default**, so nothing is whispered or invited until you turn
+it off.
 
 ## Install
 
@@ -21,23 +25,63 @@ Copy the `TradeBroker` folder into
 
 ## Commands
 
+### Shift and channel
+
 | Command | What it does |
 | --- | --- |
-| `/tb` or `/tb status` | show shift, dry run, channel and limits |
+| `/tb` or `/tb status` | show shift, dry run, channel, limits, tips and sound |
 | `/tb on` / `/tb off` | start or stop the duty shift |
 | `/tb dry on\|off` | dry run (default on): report only, never send |
-| `/tb sound` | toggle the found-client alert sound |
-| `/tb sound on\|off` | enable or disable the alert sound |
-| `/tb sound test` | play the alert sound now |
-| `/tb sound list` | list the available presets |
-| `/tb sound <preset>` | use `chime`, `bell`, `alarm`, `auction` or `click` |
-| `/tb sound volume <0-100>` | alert volume (default 100, 0 = mute) |
 | `/tb channels` | list joined channels and which look like city trade |
 | `/tb channel <number>` | force a channel |
 | `/tb channel auto` | back to automatic detection |
-| `/tb test <text>` | simulate a chat line |
+| `/tb test <text>` | simulate a chat line (never whispers, never plays the sound) |
 | `/tb dump` | your class, professions and services you can offer |
+| `/tb dump spells` | spellbook APIs and the spells the addon can see |
 | `/tb help` | command list |
+
+### Offer, price and message
+
+| Command | What it does |
+| --- | --- |
+| `/tb services` | list services with price and whether you can offer them |
+| `/tb service <id> on\|off` | enable or disable one service |
+| `/tb price [service] <text>` | price shown in the offer (`tip` by default) |
+| `/tb price <service> reset` | back to the default price |
+| `/tb msg [service] <text>` | offer message; `/tb msg default <text>` sets the global one |
+| `/tb msg <service> reset` | back to the global message |
+| `/tb invite on\|off` | invite after the whisper (default on) |
+
+Placeholders in the offer message: `{player}`, `{service}` and `{price}`.
+
+### Tips and thanks
+
+| Command | What it does |
+| --- | --- |
+| `/tb tips` | show the tip setting and the current thank-you |
+| `/tb tips on\|off` | thank customers after a trade with gold (default on) |
+| `/tb tips test <gold>` | preview a thank-you without a trade |
+| `/tb tips msg <text>` | edit the thank-you message |
+| `/tb tips msg reset` | back to the English preset |
+
+A tip is any gold received in a trade with someone you served in the last 10
+minutes. The thank-you is sent **5 seconds** after the money is confirmed, the
+same minimum delay used by other trade addons, so the gold is really in your
+bags first. Only one thank-you is sent per customer, even if the trade is
+repeated.
+
+### Limits, blacklist and stats
+
+| Command | What it does |
+| --- | --- |
+| `/tb blacklist add\|remove <name>` | never answer that player |
+| `/tb blacklist list` | show the list |
+| `/tb blacklist clear` | empty the list |
+| `/tb stats` | contacts, accepted invites, trades, tips and top services |
+
+Default limits: one reply per player every 10 minutes, at most 8 whispers per
+minute and 200 contacts per day. Cooldowns and the blacklist are saved between
+sessions.
 
 `/tradebroker` and `/plantao` also work.
 
@@ -75,17 +119,22 @@ plays `alert_chime_90.ogg`, and `volume 0` mutes the alert.
 
 A service is only offered when:
 
-- the class matches (mage, warlock, priest, paladin, druid, rogue) or the
-  profession is learned;
-- the level is high enough for level-gated services (portals, tables);
-- specific spells are known, when the service defines spell IDs.
+- the class matches (mage, warlock, priest, paladin, druid, shaman, rogue) or
+  the profession is learned;
+- the level is high enough for level-gated services (portals, tables, soulwell);
+- the spell is known, checked through `IsSpellKnown` first and then by the
+  spellbook name; when the client exposes no spell data at all, class/level is
+  used as the fallback instead of locking the service out.
+
+Only services tied at the highest match score are offered, so a mage asked for
+"water walking" answers with water walking (if possible) instead of conjured
+water.
 
 ## Roadmap
 
-- `0.2.0` — tip thanks on trades, per-service price and message, dynamic recipe
-  catalog, configuration panel.
-- `0.3.0` — statistics, queue, blacklist, direct whisper answering, channel
-  patterns in the UI.
+- `0.2.1` — dynamic recipe catalog for professions, more service cues.
+- `0.3.0` — configuration panel, direct whisper answering, channel patterns in
+  the UI.
 - `1.0.0` — icon, PT/EN/ES polish, docs and CurseForge release.
 
 The configuration panel is already in scope; see `docs/UI_SCOPE.md` for the

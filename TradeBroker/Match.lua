@@ -3,13 +3,20 @@ local _, addon = ...
 
 local requestWords = {
     "lf", "lfg", "lfm", "need", "want", "looking", "seeking", "paying",
-    "procuro", "preciso", "quero", "alguem", "busco", "pago", "contrato",
-    "necesito", "busco", "quiero", "alguien", "pago", "contrato",
+    "any", "anyone", "someone", "can someone",
+    "procuro", "preciso", "quero", "alguem", "algum", "alguma", "busco", "pago", "contrato", "quem",
+    "necesito", "busco", "quiero", "alguien", "algun", "alguno", "pago", "contrato",
 }
 
 local sellWords = {
     "wts", "selling", "sell", "vendo", "vende", "vendas", "barato", "barata",
     "cheap", "promo", "promocao", "desconto",
+}
+
+-- Strong "I am selling my service" phrases. Contact phrases such as "whisper
+-- me" are intentionally absent: customers use them too ("LF rogue, /w me").
+local adWords = {
+    "lfw", "for hire", "looking for work",
 }
 
 local function escapePattern(text)
@@ -35,18 +42,30 @@ local function containsAny(text, words)
     return false
 end
 
+function addon.ExtractItemID(text)
+    if type(text) ~= "string" then
+        return nil
+    end
+    local id = text:match("item:(%d+)")
+    return id and tonumber(id) or nil
+end
+
 -- Returns a table with:
---   request  - true when the line asks for something
---   sell     - true when the line is a sale offer
---   service  - best matching service (or nil)
---   score    - matched cue length, used only to break ties
+--   request    - true when the line asks for something
+--   sell       - true when the line is a sale offer
+--   service    - best matching service (kept for older callers)
+--   score      - best matched cue length
+--   candidates - every matching service, best score first
+--   itemID     - item id from an item link, when present
 function addon.Classify(text)
     local normalized = addon.Normalize(text)
     local result = {
         text = normalized,
         request = containsAny(normalized, requestWords),
-        sell = containsAny(normalized, sellWords),
+        sell = containsAny(normalized, sellWords) or containsAny(normalized, adWords),
         score = 0,
+        itemID = addon.ExtractItemID(text),
+        candidates = {},
     }
 
     for _, service in ipairs(addon.services) do
@@ -56,13 +75,55 @@ function addon.Classify(text)
                 best = #cue
             end
         end
-        if best > result.score then
-            result.score = best
-            result.service = service
+        if best > 0 then
+            table.insert(result.candidates, {
+                service = service,
+                score = best,
+                order = service.order or 0,
+            })
         end
     end
 
+    table.sort(result.candidates, function(left, right)
+        if left.score ~= right.score then
+            return left.score > right.score
+        end
+        return left.order < right.order
+    end)
+
+    if result.candidates[1] then
+        result.service = result.candidates[1].service
+        result.score = result.candidates[1].score
+    end
+
     return result
+end
+
+-- Picks the first service the character can actually offer among the best
+-- scoring matches. Equal scores are common ("rez" for priest, druid and
+-- shaman); weaker matches are not used, so a mage never answers "water
+-- walking" with conjured water.
+function addon.BestOfferable(result)
+    local candidates = result and result.candidates
+    if not candidates or #candidates == 0 then
+        return nil, "cannotClass"
+    end
+
+    local top = candidates[1].score
+    local reason
+    for _, candidate in ipairs(candidates) do
+        if candidate.score < top then
+            break
+        end
+        local ok, why = addon.CanOffer(candidate.service)
+        if ok then
+            return candidate.service
+        end
+        if not reason then
+            reason = why
+        end
+    end
+    return nil, reason or "cannotClass"
 end
 
 -- Short human readable summary used by /tb test and by the debug output.

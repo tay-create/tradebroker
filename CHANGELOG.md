@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0 - 2026-12-12
+
+- Closed the service loop: detect the request, whisper, invite, watch the trade, confirm the tip and thank the customer.
+- Tip thanks: any gold received within 10 minutes of serving a customer counts as a tip. The completion message (`ERR_TRADE_COMPLETE`) is handled even when it arrives after the window closes, and the money is checked four times before giving up. The thank-you is sent 5 seconds after the gold is confirmed, once per customer.
+- Trade without a tip is counted but not thanked; a trade with a stranger is not treated as a broker trade.
+- `/tb tips`, `/tb tips on|off`, `/tb tips test <gold>`, `/tb tips msg <text>` and `/tb tips msg reset`. The default thank-you is in English and uses `{player}`, `{service}` and `{price}`.
+- Per-service price and message: `/tb price`, `/tb price <service> <text>`, `/tb msg`, `/tb msg <service> <text>`, with `reset` on both. `{player}`, `{service}` and `{price}` are expanded at send time.
+- `/tb services` and `/tb service <id> on|off` to inspect and toggle the catalog.
+- Reliability: persistable per-player cooldowns, a blacklist, a daily contact limit, 8 whispers per minute, retry on failed whispers and invites, combat deferral of the queue, cancellation when a newer request supersedes an older one, and invite acceptance counted through `GROUP_ROSTER_UPDATE`.
+- New `/tb stats`, `/tb blacklist add|remove|list|clear`, `/tb invite on|off`, `/tb dump spells`.
+- Expanded catalog to 27 services, adding shaman (water walking, water breathing, rebirth), druid (mark, rebirth, thorns, innervate), priest (fortitude, shadow protection, resurrection) and rogue (lockpick) coverage.
+- Matching only offers services tied at the highest cue score, so fallbacks no longer answer the wrong request; `LFW`/`WTS` advertisements are excluded.
+- Saved variables migrated to `dbVersion = 2`; the English thank-you preset is the default in every client language.
+- Verified with a 116-check LuaJIT smoke harness. In-game whisper/invite/trade validation is still pending.
+
 ## 0.1.4 - 2026-12-11
 
 - Louder default alert: the bundled chime is now a brighter two-note bell, peak-normalized to -0.1 dB (mean -8 dB) instead of the previous soft sine.

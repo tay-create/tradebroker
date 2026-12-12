@@ -128,6 +128,12 @@ function addon.Respond(service, player, opts)
 
     local message = addon.BuildMessage(service, player)
 
+    -- A real client was found and you can serve: beep so you never miss it.
+    -- /tb test stays silent; /tb sound test plays on demand.
+    if not opts.test then
+        addon.PlayAlert()
+    end
+
     if addon.db.dryRun or opts.test then
         addon.Print(L.testMatch:format(addon.ServiceName(service), service.id))
         addon.Print("  " .. message)

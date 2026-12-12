@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 - 2026-12-11
+
+- Added the found-client alert sound, on by default, played when a request matches and the character can serve it.
+- Added `/tb sound`, `/tb sound on|off`, `/tb sound test`, `/tb sound list` and `/tb sound <preset>` with the presets whisper, ping, levelup, auction and click.
+- The alert also works in dry run and is suppressed by `/tb test` and by the per-player cooldown.
+- `TradeBrokerDB.sound.file` accepts a custom sound path.
+- No Discord bridge: the project now stays fully in-game.
+
 ## 0.1.0 - 2026-12-11
 
 - Initial foundation for the TradeBroker addon for WoW Forever (Interface 16001).

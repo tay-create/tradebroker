@@ -9,9 +9,10 @@ and invites them to the group.
 
 ## Status
 
-`0.1.0` — foundation: channel detection, request parsing, capability checks,
-dry-run responder. Whisper and invite are implemented but **dry run is on by
-default**, so nothing is sent until you turn it off.
+`0.1.1` — foundation: channel detection, request parsing, capability checks,
+dry-run responder and an audible alert when a client is found. Whisper and
+invite are implemented but **dry run is on by default**, so nothing is sent
+until you turn it off.
 
 ## Install
 
@@ -25,6 +26,11 @@ Copy the `TradeBroker` folder into
 | `/tb` or `/tb status` | show shift, dry run, channel and limits |
 | `/tb on` / `/tb off` | start or stop the duty shift |
 | `/tb dry on\|off` | dry run (default on): report only, never send |
+| `/tb sound` | toggle the found-client alert sound |
+| `/tb sound on\|off` | enable or disable the alert sound |
+| `/tb sound test` | play the alert sound now |
+| `/tb sound list` | list the available presets |
+| `/tb sound <preset>` | use `whisper`, `ping`, `levelup`, `auction` or `click` |
 | `/tb channels` | list joined channels and which look like city trade |
 | `/tb channel <number>` | force a channel |
 | `/tb channel auto` | back to automatic detection |
@@ -44,6 +50,19 @@ Mercado, ...
 ```
 
 Patterns are stored in `TradeBrokerDB.channel.patterns` and can be extended.
+
+## Found-client alert
+
+When a request matches and your character can serve it, TradeBroker plays a
+short sound so you never miss a client while looking away. It is on by default
+and works in dry run too, which makes testing easy.
+
+- `/tb sound off` / `/tb sound on` toggles it.
+- `/tb sound test` plays it on demand.
+- `/tb sound list` shows the presets and which one is active.
+- A custom file can be set in `TradeBrokerDB.sound.file` (full client path).
+
+`/tb test` never plays the sound, so simulations stay quiet.
 
 ## Capability checks
 

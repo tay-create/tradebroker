@@ -3,7 +3,7 @@ local _, addon = ...
 
 local L = addon.L
 
-addon.version = "0.1.0"
+addon.version = "0.1.1"
 
 addon.defaults = {
     enabled = false,
@@ -12,6 +12,12 @@ addon.defaults = {
     tipThanks = true,
     skipIfGrouped = true,
     price = L.priceDefault,
+    sound = {
+        enabled = true,
+        preset = "whisper",
+        -- Optional full path; when set it overrides the preset.
+        file = "",
+    },
     channel = {
         -- Plain lowercase words, accents removed before comparing.
         patterns = {

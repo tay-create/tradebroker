@@ -88,6 +88,7 @@ local function printHelp()
     addon.Print(L.helpOn)
     addon.Print(L.helpStatus)
     addon.Print(L.helpDry)
+    addon.Print(L.helpSound)
     addon.Print(L.helpChannels)
     addon.Print(L.helpChannel)
     addon.Print(L.helpTest)
@@ -107,6 +108,11 @@ local function printStatus()
     end
     local limits = addon.db.limits
     addon.Print(L.statusLimits:format(limits.perPlayerMinutes, limits.perMinute, limits.perDay))
+    if addon.db.sound and addon.db.sound.enabled then
+        addon.Print(L.statusSoundOn:format(addon.SoundPresetName()))
+    else
+        addon.Print(L.statusSoundOff)
+    end
 end
 
 local function printChannels()
@@ -124,6 +130,17 @@ local function printChannels()
         addon.Print(L.channelForcedNumber:format(tonumber(addon.db.channel.forced) or 0))
     else
         addon.Print(L.channelAuto)
+    end
+end
+
+local function printSounds()
+    addon.Print(L.soundListHeader)
+    for _, key in ipairs(addon.soundPresetOrder) do
+        local current = addon.db.sound.preset == key and addon.db.sound.file == ""
+        addon.Print(L.soundListRow:format(key, addon.soundPresets[key], current and L.soundCurrent or ""))
+    end
+    if addon.db.sound.file and addon.db.sound.file ~= "" then
+        addon.Print(L.soundListRow:format("custom", addon.db.sound.file, L.soundCurrent))
     end
 end
 
@@ -206,6 +223,38 @@ local function onSlash(message)
             addon.db.dryRun = not addon.db.dryRun
         end
         addon.Print(addon.db.dryRun and L.statusDry or L.statusLive)
+    elseif command == "sound" or command == "som" or command == "sonido" then
+        local value = string.lower(rest)
+        if value == "on" or value == "1" then
+            addon.db.sound.enabled = true
+            addon.Print(L.statusSoundOn:format(addon.SoundPresetName()))
+        elseif value == "off" or value == "0" then
+            addon.db.sound.enabled = false
+            addon.Print(L.statusSoundOff)
+        elseif value == "test" or value == "teste" or value == "testar" or value == "probar" then
+            if addon.PlayAlert(true) then
+                addon.Print(L.soundTest)
+            else
+                addon.Print(L.soundUnavailable)
+            end
+        elseif value == "list" or value == "lista" then
+            printSounds()
+        elseif value ~= "" then
+            if addon.soundPresets[value] then
+                addon.db.sound.preset = value
+                addon.db.sound.file = ""
+                addon.Print(L.soundSet:format(value))
+            else
+                addon.Print(L.soundUnknown)
+            end
+        else
+            addon.db.sound.enabled = not addon.db.sound.enabled
+            if addon.db.sound.enabled then
+                addon.Print(L.statusSoundOn:format(addon.SoundPresetName()))
+            else
+                addon.Print(L.statusSoundOff)
+            end
+        end
     elseif command == "channels" or command == "canais" or command == "canales" then
         printChannels()
     elseif command == "channel" or command == "canal" then
